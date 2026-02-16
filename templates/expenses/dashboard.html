@@ -1,0 +1,237 @@
+{% extends 'base.html' %}
+
+{% block title %}Dashboard - Expense Tracker{% endblock %}
+
+{% block content %}
+<div class="row mb-4">
+    <div class="col-md-12">
+        <h2 style="color: #7b2cbf; font-weight: 600;">
+            <i class="bi bi-speedometer2"></i> Dashboard - {{ current_month }}
+        </h2>
+    </div>
+</div>
+
+<!-- Monthly Total Card -->
+<div class="row mb-4">
+    <div class="col-md-12">
+        <div class="stat-card">
+            <h6>Total Expenses This Month</h6>
+            <h3>${{ monthly_total|floatformat:2 }}</h3>
+        </div>
+    </div>
+</div>
+
+<!-- Charts Row -->
+<div class="row mb-4">
+    <div class="col-md-6">
+        <div class="card">
+            <div class="card-header">
+                <i class="bi bi-pie-chart"></i> Category Breakdown
+            </div>
+            <div class="card-body">
+                <canvas id="pieChart" height="250"></canvas>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-6">
+        <div class="card">
+            <div class="card-header">
+                <i class="bi bi-bar-chart"></i> Monthly Expenses (Last 6 Months)
+            </div>
+            <div class="card-body">
+                <canvas id="barChart" height="250"></canvas>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Category Totals Table -->
+<div class="row mb-4">
+    <div class="col-md-6">
+        <div class="card">
+            <div class="card-header">
+                <i class="bi bi-tags"></i> Category Summary
+            </div>
+            <div class="card-body">
+                {% if category_totals %}
+                    <div class="table-responsive">
+                        <table class="table table-hover">
+                            <thead>
+                                <tr>
+                                    <th>Category</th>
+                                    <th>Amount</th>
+                                    <th>Count</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for item in category_totals %}
+                                <tr>
+                                    <td>{{ item.category__name }}</td>
+                                    <td>${{ item.total|floatformat:2 }}</td>
+                                    <td><span class="badge">{{ item.count }}</span></td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                {% else %}
+                    <p class="text-muted">No expenses this month yet.</p>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+    
+    <!-- Recent Expenses -->
+    <div class="col-md-6">
+        <div class="card">
+            <div class="card-header">
+                <i class="bi bi-clock-history"></i> Recent Expenses
+            </div>
+            <div class="card-body">
+                {% if recent_expenses %}
+                    <div class="table-responsive">
+                        <table class="table table-hover">
+                            <thead>
+                                <tr>
+                                    <th>Category</th>
+                                    <th>Amount</th>
+                                    <th>Date</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for expense in recent_expenses %}
+                                <tr>
+                                    <td>{{ expense.category.name }}</td>
+                                    <td>${{ expense.amount|floatformat:2 }}</td>
+                                    <td>{{ expense.date|date:"M d, Y" }}</td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                {% else %}
+                    <p class="text-muted">No expenses yet. <a href="{% url 'add_expense' %}">Add your first expense!</a></p>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Quick Actions -->
+<div class="row">
+    <div class="col-md-12">
+        <div class="card">
+            <div class="card-header">
+                <i class="bi bi-lightning"></i> Quick Actions
+            </div>
+            <div class="card-body">
+                <a href="{% url 'add_expense' %}" class="btn btn-primary me-2">
+                    <i class="bi bi-plus-circle"></i> Add Expense
+                </a>
+                <a href="{% url 'add_category' %}" class="btn btn-outline-primary me-2">
+                    <i class="bi bi-tags"></i> Add Category
+                </a>
+                <a href="{% url 'list_expenses' %}" class="btn btn-outline-primary">
+                    <i class="bi bi-list-ul"></i> View All Expenses
+                </a>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    // Pie Chart for Category Breakdown
+    const categoryLabels = {{ category_labels|safe }};
+    const categoryAmounts = {{ category_amounts|safe }};
+    
+    const pieCtx = document.getElementById('pieChart').getContext('2d');
+    const pieChart = new Chart(pieCtx, {
+        type: 'pie',
+        data: {
+            labels: categoryLabels,
+            datasets: [{
+                data: categoryAmounts,
+                backgroundColor: [
+                    '#9d4edd',
+                    '#7b2cbf',
+                    '#c77dff',
+                    '#e0aaff',
+                    '#5a189a',
+                    '#7209b7',
+                    '#9d4edd',
+                    '#b298dc'
+                ],
+                borderWidth: 2,
+                borderColor: '#fff'
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+                legend: {
+                    position: 'bottom'
+                },
+                tooltip: {
+                    callbacks: {
+                        label: function(context) {
+                            let label = context.label || '';
+                            if (label) {
+                                label += ': ';
+                            }
+                            label += '$' + context.parsed.toFixed(2);
+                            return label;
+                        }
+                    }
+                }
+            }
+        }
+    });
+
+    // Bar Chart for Monthly Expenses
+    const monthlyData = {{ monthly_data|safe }};
+    const barCtx = document.getElementById('barChart').getContext('2d');
+    const barChart = new Chart(barCtx, {
+        type: 'bar',
+        data: {
+            labels: monthlyData.map(item => item.month),
+            datasets: [{
+                label: 'Total Expenses',
+                data: monthlyData.map(item => item.total),
+                backgroundColor: '#9d4edd',
+                borderColor: '#7b2cbf',
+                borderWidth: 1
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            scales: {
+                y: {
+                    beginAtZero: true,
+                    ticks: {
+                        callback: function(value) {
+                            return '$' + value.toFixed(2);
+                        }
+                    }
+                }
+            },
+            plugins: {
+                legend: {
+                    display: false
+                },
+                tooltip: {
+                    callbacks: {
+                        label: function(context) {
+                            return '$' + context.parsed.y.toFixed(2);
+                        }
+                    }
+                }
+            }
+        }
+    });
+</script>
+{% endblock %}
+
